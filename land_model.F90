@@ -1078,7 +1078,7 @@ subroutine check_mask_match(idx)
   integer, allocatable :: map_r(:,:) ! map of points that exist in the restart
   integer, allocatable :: map_g(:,:) ! map of points that exist in the domain
   integer, allocatable :: ug_face(:) ! number of cubed sphere face, by PE
-  integer :: it,i,j,k,g,npes
+  integer :: it,i,j,k,g,npes,pe
   integer :: face_root_pe ! root PE for this cubed sphere face
   character :: c
   character(16) :: tag
@@ -1102,24 +1102,32 @@ subroutine check_mask_match(idx)
            map_g(lnd%i_index(it),lnd%j_index(it)) = 1
   enddo
 
-  npes = mpp_npes()
+  
+  !For the case of ensemble runs we have to be careful about mpp_send/mpp_recv
+  !An example to keep in mind is for ensemble_size=2 and 384 pes, 
+  ! we have mpp_npes()=size(lnd%pelist)=384 
+  ! lnd%pelist=(0  ,1  ,...,383) and mpp_root_pe()=0   for the first  ensemble member
+  ! lnd%pelist=(384,385,...,767) and mpp_root_pe()=384 for the second ensemble member
+  npes = mpp_npes()  !=size(lnd%pelist)
   allocate(ug_face(0:npes-1))
   if (mpp_pe() == mpp_root_pe()) then
+     !For ensemble runs each ensemble root gets here, e.g., pe=0 and pe=384 get here
      do i = 0,npes-1
-        if (i==mpp_root_pe()) then
+        pe=lnd%pelist(i) !Careful, this is not the same as pe=i for ensemble runs
+        if (pe==mpp_root_pe()) then
            ug_face(i) = lnd%ug_face
         else
-           call mpp_recv(ug_face(i),i,tag=COMM_TAG_1)
+           call mpp_recv(ug_face(i),pe,tag=COMM_TAG_1)
         endif
      enddo
   else
      call mpp_send(lnd%ug_face,mpp_root_pe(),tag=COMM_TAG_1)
   endif
-
   call mpp_broadcast(ug_face,npes,mpp_root_pe(),pelist=lnd%pelist)
   do i = 0,npes-1
+     pe=lnd%pelist(i)
      if (ug_face(i)==lnd%ug_face) then
-        face_root_pe = i
+        face_root_pe = pe
         exit ! from loop
      endif
   enddo
@@ -1174,18 +1182,19 @@ subroutine gather_map(map, ug_face, face_root_pe)
 
   integer :: buffer(lnd%nlon,lnd%nlat) ! buffer for receive operations
   integer :: npes ! number of involved processors
-  integer :: i
+  integer :: i, pe
 
   npes = size(ug_face)
   if (mpp_pe() /= face_root_pe) then
      call mpp_send(map(1,1),plen=lnd%nlon*lnd%nlat,to_pe=face_root_pe,tag=COMM_TAG_2)
   else
      do i = 0,npes-1
+        pe=lnd%pelist(i) !Careful, this is not the same as pe=i for ensemble runs
         if (ug_face(i) /= lnd%ug_face) cycle ! skip PEs that do not belong to the same face
-        if (i == face_root_pe) cycle ! face_root_pe does not send to itself
+        if (pe == face_root_pe) cycle ! face_root_pe does not send to itself
         ! update map on root PE of the face
         buffer(:,:) = 0
-        call mpp_recv(buffer(1,1),glen=lnd%nlon*lnd%nlat,from_pe=i,tag=COMM_TAG_2)
+        call mpp_recv(buffer(1,1),glen=lnd%nlon*lnd%nlat,from_pe=pe,tag=COMM_TAG_2)
         map(:,:) = map(:,:)+buffer(:,:)
      enddo
      map(:,:) = min(map,1)
