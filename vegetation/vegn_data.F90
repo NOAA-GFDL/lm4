@@ -55,11 +55,11 @@ integer, public, parameter :: & ! life form of the plant
 
  character(len=24), public, parameter :: crop_name(0:num_crop_types) = &
                 (/'No_crop                 ','irrigated_Maize         ','irrigated_Soybean       ', 'irrigated_Rice          ', &
-                  'irrigated_Spring_Wheat  ','irrigated_Winter_Wheat  ','rainfed_Maize           ','rainfed_Soybean          ', &
+                  'irrigated_Spring_Wheat  ','irrigated_Winter_Wheat  ','rainfed_Maize           ', 'rainfed_Soybean         ', &
                   'rainfed_Rice            ','rainfed_Spring_Wheat    ','rainfed_Winter_Wheat    '/)
 
  character(len= 9), public, parameter :: water_source_name(num_crop_water_sources) = (/'irrigated','rainfed  '/)
- character(len=16), public, parameter :: season_name(num_crop_seasons) = (/'first_season  ','second_season'/)
+ character(len=16), public, parameter :: season_name(num_crop_seasons) = (/'first_season ','second_season'/)
  character(len=8),  public, parameter :: period_name(num_crop_periods) = (/'optimal ','earliest','latest  '/)
 
 integer, public, parameter :: N_LM3_SPECIES = 5, & ! number of species
